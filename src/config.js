@@ -1,45 +1,100 @@
 // -----------------------------------------------------------------------------
-// Integration configuration.
-//
-// The configuration is filled in by the user in Gladys, from the `config_schema`
-// declared in `gladys-assistant-integration.json`. The SDK fetches it for you
-// (`gladys.getConfig()`) and notifies you of every change through
-// `gladys.onConfigUpdated()`.
-//
-// This module only provides defaults and normalizes the received object, so the
-// rest of the code never has to deal with `undefined`.
+// Configuration: defaults (mirrors of the manifest `config_schema`) and
+// normalization, so the rest of the code never deals with a missing or
+// mistyped value.
 // -----------------------------------------------------------------------------
 
-// Defaults: they MUST stay consistent with the `default` values declared in the
-// `config_schema` of the manifest.
-export const DEFAULT_CONFIG = {
-  latitude: 48.8566, // Paris
-  longitude: 2.3522,
-  unit: 'celsius', // 'celsius' | 'fahrenheit'
-  // Seconds between two reads of the polled sensors. Gladys polls at most once
-  // a minute: slower intervals are applied by skipping polls (see
-  // createPoller in src/devices/index.js).
-  poll_frequency: 300,
-  // Reserved key (NOT in config_schema): because the manifest declares both
-  // 'local' and 'cloud' in its `transports` field, Gladys shows a standard
-  // "Prefer the local connection" toggle and sends the user's choice here.
-  // Read-only for the integration; defaults to true.
-  GLADYS_PREFER_LOCAL: true,
-};
+import { isIP } from 'node:net';
+import { DEFAULT_PORT, DEFAULT_SOURCES } from './hk/protocol.js';
 
-/**
- * Merge the user config with the defaults.
- * @param {Record<string, unknown>} raw config returned by the SDK
- */
+export const LANGUAGES = Object.freeze(['en', 'fr', 'de', 'es']);
+
+/** Seconds between two reachability checks (a select: the form has no step). */
+export const REFRESH_INTERVALS = Object.freeze(['30', '60', '300']);
+
+export const MAX_RECEIVERS = 8;
+export const MAX_SOURCES = 30;
+export const MAX_SOURCE_LENGTH = 40;
+
+export const DEFAULT_CONFIG = Object.freeze({
+  receivers: '',
+  sources: DEFAULT_SOURCES.join(', '),
+  refresh_interval: '60',
+  language: 'fr',
+});
+
+const HOSTNAME =
+  /^(?=.{1,253}$)[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)*$/i;
+
+/** One entry: `host`, `host:port`, `[v6]`, `[v6]:port`, or a pasted URL. */
+export function parseReceiver(raw) {
+  let text = String(raw ?? '')
+    .trim()
+    .replace(/^[a-z]+:\/\//i, '')
+    .replace(/\/.*$/, '');
+  let port = DEFAULT_PORT;
+  const v6 = text.match(/^\[([^\]]+)\](?::(\d+))?$/);
+  if (v6) {
+    text = v6[1];
+    port = v6[2] === undefined ? port : Number(v6[2]);
+  } else if ((text.match(/:/g) ?? []).length === 1) {
+    port = Number(text.slice(text.indexOf(':') + 1));
+    text = text.slice(0, text.indexOf(':'));
+  }
+  const host = text.toLowerCase();
+  if (!(isIP(host) || HOSTNAME.test(host)) || !Number.isInteger(port) || port < 1 || port > 65535) {
+    return undefined;
+  }
+  return { host, port };
+}
+
+/** The receivers typed in the configuration, duplicates removed. */
+export function parseReceivers(text) {
+  const valid = [];
+  const invalid = [];
+  for (const raw of String(text ?? '').split(/[\s,;]+/)) {
+    if (!raw) {
+      continue;
+    }
+    const receiver = parseReceiver(raw);
+    if (!receiver) {
+      invalid.push(raw.slice(0, 60));
+    } else if (
+      !valid.some((other) => other.host === receiver.host && other.port === receiver.port) &&
+      valid.length < MAX_RECEIVERS
+    ) {
+      valid.push(receiver);
+    }
+  }
+  return { valid, invalid };
+}
+
+/** The source names, as the receiver shows them: separated by commas. */
+export function parseSources(text) {
+  const names = [];
+  for (const raw of String(text ?? '').split(/[,;\n]+/)) {
+    const name = raw.trim().replace(/\s+/g, ' ').slice(0, MAX_SOURCE_LENGTH);
+    if (name && !names.some((other) => other.toLowerCase() === name.toLowerCase())) {
+      names.push(name);
+    }
+  }
+  return names.slice(0, MAX_SOURCES);
+}
+
+/** @param {Record<string, unknown>} raw the config returned by the SDK */
 export function normalizeConfig(raw = {}) {
+  const source = raw && typeof raw === 'object' ? raw : {};
+  const { valid, invalid } = parseReceivers(source.receivers);
+  const sources = parseSources(source.sources);
   return {
-    ...DEFAULT_CONFIG,
-    ...raw,
-    // Force the types: config may arrive as strings from a form.
-    latitude: Number(raw.latitude ?? DEFAULT_CONFIG.latitude),
-    longitude: Number(raw.longitude ?? DEFAULT_CONFIG.longitude),
-    poll_frequency: Number(raw.poll_frequency ?? DEFAULT_CONFIG.poll_frequency),
-    // The preference is a boolean; anything but an explicit false means true.
-    GLADYS_PREFER_LOCAL: raw.GLADYS_PREFER_LOCAL !== false,
+    receivers: valid,
+    invalidReceivers: invalid,
+    sources: sources.length > 0 ? sources : [...DEFAULT_SOURCES],
+    refreshSeconds: Number(
+      REFRESH_INTERVALS.includes(String(source.refresh_interval))
+        ? source.refresh_interval
+        : DEFAULT_CONFIG.refresh_interval,
+    ),
+    language: LANGUAGES.includes(source.language) ? source.language : DEFAULT_CONFIG.language,
   };
 }

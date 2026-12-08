@@ -1,41 +1,83 @@
 // -----------------------------------------------------------------------------
-// Scene actions (SDK v0.14+, Gladys 5.1+).
+// Scene actions (manifest `scene_actions`) and the scene trigger the code
+// fires (manifest `scene_triggers`).
 //
-// A scene action is an OPERATION a scene author places in a scene, with
-// parameters and a result: "identify this device", "take a snapshot", "clean
-// these rooms". Each one is declared in the manifest `scene_actions` field
-// (key, label, `fields` in the config_schema grammar, scalar `outputs`) and
-// handled here, keyed by that same `key`; index.js registers every entry with
-// `gladys.onSceneAction(key, ...)`.
-//
-// Scene TRIGGERS are the other direction ("this happened"): they are fired by
-// the device that observes the event, see src/devices/motionSensor.js.
-//
-// The rules that matter:
-//   - `fields` arrive RESOLVED: scene variables substituted, defaults applied,
-//     validated by the core; a `"source": "devices"` field is the chosen
-//     device external_id;
-//   - resolve an object of the declared `outputs` (scalars only), readable by
-//     the following actions of the scene, or `undefined` for none. Keys not
-//     declared in the manifest are dropped by the core;
-//   - throwing fails THIS action only: the scene logs it and continues. A
-//     scene action is never a condition: return an output and let the scene
-//     author gate on it;
-//   - never fire a scene event as a consequence of a received action: a scene
-//     bound to that event would loop through the integration.
+// - `press_key`: any key of the HK Remote app (power, volume, mute, sleep,
+//   transport, menu navigation), pressed 1 to 20 times: "volume +5 steps" is
+//   the only way to change the volume by a known amount.
+// - `select_source`: a source by its name, any name the receiver shows (not
+//   only those of the list), optionally after turning the receiver on.
+// - trigger `connection_changed`: the receiver left the network (most models
+//   do in standby) or came back. Fired in src/app.js.
 // -----------------------------------------------------------------------------
 
-import { createLogger } from '@gladysassistant/integration-sdk';
-import { signalDevice } from './devices/index.js';
+import { failureOf } from './errors.js';
+import { matchSource } from './devices.js';
+import { KEYS } from './hk/protocol.js';
+import { ActionFailure, ERRORS, KEY_NAMES, localized } from './i18n.js';
 
-const logger = createLogger({ name: 'scenes' });
+export const SCENE_TRIGGER_KEYS = Object.freeze(['connection_changed']);
 
-export const SCENE_ACTIONS = {
-  // The ack is awaited under the action's `timeout_seconds` (15 s in the
-  // manifest), counted from the moment the scene reaches the action.
-  async identify_device(gladys, { fields, config }) {
-    logger.info(`Scene action identify_device <- ${fields.device}`);
-    const signalled = await signalDevice(gladys, fields.device, config);
-    return { signalled };
-  },
-};
+export const MAX_PRESSES = 20;
+
+/** Pause between power-on and the source, for the receiver to boot. */
+export const POWER_ON_DELAY_MS = 5_000;
+
+const sleep = (app, ms) => new Promise((resolve) => app.ctx.timers.setTimeout(resolve, ms));
+
+function pressesOf(value) {
+  if (value === undefined || value === null || value === '') {
+    return 1;
+  }
+  const number = Number(String(value).replace(',', '.'));
+  if (!Number.isInteger(number) || number < 1 || number > MAX_PRESSES) {
+    throw new ActionFailure(localized(ERRORS.invalid));
+  }
+  return number;
+}
+
+async function pressKey(app, fields) {
+  const receiver = app.requireReceiver(fields.device);
+  const key = String(fields.key ?? '');
+  if (!Object.hasOwn(KEYS, key)) {
+    throw new ActionFailure(localized(ERRORS.unknown_key));
+  }
+  const times = pressesOf(fields.times);
+  try {
+    await app.press(receiver, key, times);
+  } catch (err) {
+    throw failureOf(err);
+  }
+  app.ctx.log.info(`Scene: ${key} x${times} (${receiver.host})`);
+  return { key: KEY_NAMES[key].en, times };
+}
+
+const yes = (value) => value === true || value === 'true' || value === 1 || value === '1';
+
+async function selectSource(app, fields) {
+  const receiver = app.requireReceiver(fields.device);
+  const wanted = String(fields.source ?? '')
+    .trim()
+    .replace(/\s+/g, ' ');
+  if (!wanted) {
+    throw new ActionFailure(localized(ERRORS.no_source));
+  }
+  // The name of the list when it matches (case aside), the typed one otherwise.
+  const source = matchSource(app.config.sources, wanted) ?? wanted.slice(0, 40);
+  try {
+    if (yes(fields.power_on)) {
+      await app.press(receiver, 'power_on');
+      await sleep(app, app.ctx.powerOnDelayMs ?? POWER_ON_DELAY_MS);
+    }
+    await app.selectSource(receiver, source);
+  } catch (err) {
+    throw failureOf(err);
+  }
+  app.ctx.log.info(`Scene: source ${source} (${receiver.host})`);
+  return { source };
+}
+
+export const SCENE_ACTIONS = Object.freeze({
+  press_key: pressKey,
+  select_source: selectSource,
+});
