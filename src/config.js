@@ -89,7 +89,9 @@ export function normalizeConfig(raw = {}) {
   return {
     receivers: valid,
     invalidReceivers: invalid,
-    droppedReceivers: dropped.map(({ host }) => host),
+    droppedReceivers: dropped.map(({ host, port }) =>
+      port === DEFAULT_PORT ? host : `${host}:${port}`,
+    ),
     sources: sources.length > 0 ? sources : [...DEFAULT_SOURCES],
     refreshSeconds: Number(
       REFRESH_INTERVALS.includes(String(source.refresh_interval))

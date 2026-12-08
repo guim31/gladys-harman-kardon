@@ -322,7 +322,9 @@ export function createApp(gladys, options = {}) {
   /** Waits (shortly) for the commands before a device command, or refuses it. */
   async function waitIdle(receiver) {
     const state = stateOf(receiver);
-    if (state.pending === 0) {
+    // Off the network: no wait for a check that is timing out, the command
+    // fails on its own with the right message.
+    if (state.pending === 0 || state.reachable === false) {
       return;
     }
     let timer;
