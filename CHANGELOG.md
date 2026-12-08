@@ -10,6 +10,8 @@ the notes of the version's GitHub Release.
 
 ## [Unreleased]
 
+## [1.0.0] - 2026-12-08
+
 ### Added
 
 - Harman Kardon network AV receivers on the local network (HK Remote protocol,
@@ -24,3 +26,6 @@ the notes of the version's GitHub Release.
 - A dashboard widget: network status, last commands, power, volume and mute
   buttons.
 - English, French, German and Spanish.
+
+[Unreleased]: https://github.com/guim31/gladys-harman-kardon/compare/v1.0.0...HEAD
+[1.0.0]: https://github.com/guim31/gladys-harman-kardon/releases/tag/v1.0.0
