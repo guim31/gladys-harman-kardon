@@ -71,6 +71,7 @@ export async function createWorld({
   create = true,
   extra = [],
   appTimings = {},
+  clientTimings = {},
 } = {}) {
   const fakes = [];
   for (let i = 0; i < count; i += 1) {
@@ -82,7 +83,7 @@ export async function createWorld({
   const app = createApp(gladys, {
     logger,
     timings: { ...FAST.app, ...appTimings },
-    clientTimings: FAST.client,
+    clientTimings: { ...FAST.client, ...clientTimings },
     connect: loopbackOnly,
     powerOnDelayMs: 10,
   });

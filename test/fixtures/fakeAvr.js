@@ -30,6 +30,8 @@ export async function startFakeAvr({ port = 0, host = '127.0.0.1' } = {}) {
     received,
     port: undefined,
     connections: 0,
+    /** Called with +1 / -1 as connections open and close. */
+    onConnection: undefined,
     /** Command names received, in order. */
     get names() {
       return received.map((request) => request.name);
@@ -37,6 +39,7 @@ export async function startFakeAvr({ port = 0, host = '127.0.0.1' } = {}) {
     async goOnline() {
       server = net.createServer((socket) => {
         fake.connections += 1;
+        fake.onConnection?.(1);
         sockets.add(socket);
         let buffer = Buffer.alloc(0);
         socket.on('data', (data) => {
@@ -50,7 +53,10 @@ export async function startFakeAvr({ port = 0, host = '127.0.0.1' } = {}) {
           }
         });
         socket.on('error', () => {});
-        socket.on('close', () => sockets.delete(socket));
+        socket.on('close', () => {
+          sockets.delete(socket);
+          fake.onConnection?.(-1);
+        });
       });
       await new Promise((resolve) => server.listen(fake.port ?? port, host, resolve));
       fake.port = server.address().port;

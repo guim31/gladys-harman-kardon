@@ -37,8 +37,9 @@ wird als aus angezeigt.
    `192.168.1.50, 192.168.1.51`. Hänge `:Port` an, wenn der Port nicht 10025
    ist.
 3. **Quellen**: die Namen genau wie auf dem Bildschirm des Receivers
-   (`Cable Sat`, `Disc`, `Source A`…), durch Kommas getrennt. Öffne nach einer
-   Änderung die **Erkennung** und klicke beim Gerät auf **Aktualisieren**.
+   (`Cable Sat`, `Disc`, `Source A`…), durch Kommas getrennt. Ein bereits
+   hinzugefügtes Gerät übernimmt eine Änderung der Liste (ab Gladys 5.2; unter
+   5.1 lösche das Gerät und füge es erneut hinzu).
 4. **Netzwerkprüfung**: wie oft Gladys prüft, ob jeder Receiver eine
    Verbindung annimmt (standardmäßig jede Minute).
 5. **Sprache der Funktionsnamen**: beim Hinzufügen eines Geräts verwendet.

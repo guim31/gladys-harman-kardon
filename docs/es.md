@@ -34,8 +34,9 @@ minutos con algunos firmwares) se muestra apagado.
 2. **Direcciones IP de los receptores**: separadas por comas, p. ej.
    `192.168.1.50, 192.168.1.51`. Añada `:puerto` si el puerto no es 10025.
 3. **Fuentes**: los nombres exactos que muestra el receptor en pantalla
-   (`Cable Sat`, `Disc`, `Source A`…), separados por comas. Tras un cambio,
-   abra **Descubrimiento** y haga clic en **Actualizar** en el dispositivo.
+   (`Cable Sat`, `Disc`, `Source A`…), separados por comas. Un dispositivo ya
+   añadido sigue un cambio de la lista (Gladys 5.2 o posterior; en 5.1, elimine
+   el dispositivo y añádalo de nuevo).
 4. **Comprobación de red**: frecuencia con la que Gladys comprueba que cada
    receptor acepta una conexión (cada minuto por defecto).
 5. **Idioma de los nombres de las funciones**: se usa al añadir un

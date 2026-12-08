@@ -34,8 +34,9 @@ veille, après quelques minutes sur certains firmwares) est affiché éteint.
 2. **Adresses IP des amplis** : séparées par des virgules, ex.
    `192.168.1.50, 192.168.1.51`. Ajoutez `:port` si le port n'est pas 10025.
 3. **Sources** : les noms exacts affichés à l'écran par l'ampli (`Cable Sat`,
-   `Disc`, `Source A`…), séparés par des virgules. Après un changement, ouvrez
-   **Découverte** et cliquez sur **Mettre à jour** sur l'appareil.
+   `Disc`, `Source A`…), séparés par des virgules. Un appareil déjà ajouté
+   suit un changement de la liste (Gladys 5.2 ou plus ; en 5.1, supprimez
+   l'appareil et ajoutez-le de nouveau).
 4. **Vérification réseau** : fréquence à laquelle Gladys vérifie que chaque
    ampli accepte une connexion (toutes les minutes par défaut).
 5. **Langue des noms des fonctionnalités** : utilisée à l'ajout d'un appareil.

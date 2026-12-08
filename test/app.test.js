@@ -325,3 +325,49 @@ test('a new configuration replaces the receivers and the source list', async () 
     await world.close();
   }
 });
+
+test('one connection at a time: a check waits for a burst, a device command refuses to wait long', async () => {
+  const world = await createWorld({ clientTimings: { gapMs: 150 } });
+  try {
+    const { gladys, fake, app } = world;
+    const receiver = app.config.receivers[0];
+    // What the receiver had received when each connection opened.
+    const seenAtConnect = [];
+    fake.onConnection = (delta) => {
+      if (delta > 0) {
+        seenAtConnect.push(fake.received.length);
+      }
+    };
+    const burst = app.press(receiver, 'volume_up', 12);
+    await until(() => seenAtConnect.length === 1, 'the burst connected');
+    const checking = gladys.fake.action('check_connection');
+    const ack = await gladys.fake.setValue(world.device(), world.feature('mute'), 1);
+    assert.equal(ack.success, false);
+    assert.match(JSON.stringify(ack.error), /still busy/);
+    await burst;
+    assert.equal((await checking).success, true);
+    // The check connected only once the whole burst was delivered.
+    assert.deepEqual(seenAtConnect, [0, 12]);
+    assert.deepEqual(new Set(fake.names), new Set(['volume-up']));
+    assert.equal(fake.names.length, 12);
+  } finally {
+    await world.close();
+  }
+});
+
+test('a command still running when its receiver is removed changes nothing', async () => {
+  const world = await createWorld({ count: 2, clientTimings: { gapMs: 100 } });
+  try {
+    const { gladys, fakes, app } = world;
+    const removed = app.config.receivers[0];
+    const events = gladys.fake.sceneEvents.length;
+    const burst = app.press(removed, 'volume_up', 4).catch(() => {});
+    await gladys.fake.configUpdated({ receivers: `127.0.0.1:${fakes[1].port}`, language: 'en' });
+    await fakes[0].goOffline();
+    await burst;
+    assert.equal(gladys.fake.sceneEvents.length, events);
+    assert.equal(app.ctx.states.size, 1);
+  } finally {
+    await world.close();
+  }
+});

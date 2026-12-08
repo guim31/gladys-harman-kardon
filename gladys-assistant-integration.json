@@ -66,10 +66,10 @@
         "es": "Fuentes"
       },
       "description": {
-        "en": "Names exactly as the receiver shows them on screen, separated by commas. A change needs Update in Discovery.",
-        "fr": "Noms exacts affichés à l'écran par l'ampli, séparés par des virgules. Un changement demande Mettre à jour dans Découverte.",
-        "de": "Namen genau wie am Bildschirm des Receivers, durch Kommas getrennt. Nach einer Änderung in der Erkennung aktualisieren.",
-        "es": "Nombres exactos que muestra el receptor en pantalla, separados por comas. Un cambio requiere Actualizar en Descubrimiento."
+        "en": "Names exactly as the receiver shows them on screen, separated by commas. Added devices follow a change (Gladys 5.2 or later).",
+        "fr": "Noms exacts affichés à l'écran par l'ampli, séparés par des virgules. Les appareils ajoutés suivent un changement (Gladys 5.2 ou plus).",
+        "de": "Namen genau wie am Bildschirm des Receivers, durch Kommas getrennt. Hinzugefügte Geräte übernehmen Änderungen (ab Gladys 5.2).",
+        "es": "Nombres exactos que muestra el receptor en pantalla, separados por comas. Los dispositivos añadidos siguen un cambio (Gladys 5.2 o posterior)."
       }
     },
     {

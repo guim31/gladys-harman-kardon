@@ -64,16 +64,6 @@ export const STATUS = Object.freeze({
     de: 'Gib die IP-Adresse deines Receivers in der Konfiguration ein.',
     es: 'Indique la dirección IP de su receptor en la configuración.',
   },
-  unreachable: {
-    en: (names) =>
-      `No connection to ${names} on port 10025. Is it on and on the network (some models leave the network in standby)?`,
-    fr: (names) =>
-      `Pas de connexion à ${names} sur le port 10025. Est-il allumé et sur le réseau (certains modèles le quittent en veille) ?`,
-    de: (names) =>
-      `Keine Verbindung zu ${names} auf Port 10025. Ist er an und im Netzwerk (manche Modelle verlassen es im Standby)?`,
-    es: (names) =>
-      `Sin conexión con ${names} en el puerto 10025. ¿Está encendido y en la red (algunos modelos la dejan en reposo)?`,
-  },
 });
 
 /** Errors of the commands, actions and scene actions. */
@@ -107,6 +97,12 @@ export const ERRORS = Object.freeze({
     fr: 'Valeur invalide.',
     de: 'Ungültiger Wert.',
     es: 'Valor no válido.',
+  },
+  busy: {
+    en: 'The receiver is still busy with the previous commands: try again.',
+    fr: "L'ampli traite encore les ordres précédents : réessayez.",
+    de: 'Der Receiver verarbeitet noch die vorherigen Befehle: versuch es erneut.',
+    es: 'El receptor aún procesa las órdenes anteriores: inténtelo de nuevo.',
   },
   no_receiver: STATUS.noReceiver,
 });

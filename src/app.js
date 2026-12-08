@@ -42,6 +42,12 @@ export const APP_TIMINGS = Object.freeze({
 /** Failed checks in a row before a reachable receiver is declared lost. */
 export const LOST_AFTER_FAILURES = 2;
 
+/**
+ * How long a device command waits for the commands before it: the core
+ * acknowledges a device command within 5 s, connect timeout included.
+ */
+export const DEVICE_QUEUE_WAIT_MS = 1_200;
+
 const realTimers = Object.freeze({
   setTimeout: (fn, ms) => setTimeout(fn, ms),
   clearTimeout: (timer) => clearTimeout(timer),
@@ -79,6 +85,7 @@ export function createApp(gladys, options = {}) {
         power: undefined,
         source: undefined,
         queue: Promise.resolve(),
+        pending: 0,
       });
     }
     return ctx.states.get(id);
@@ -165,7 +172,14 @@ export function createApp(gladys, options = {}) {
 
   // --- Reachability ------------------------------------------------------------
 
+  const isConfigured = (receiver) =>
+    ctx.config.receivers.some((other) => platformIdOf(other) === platformIdOf(receiver));
+
   function markReachable(receiver, reachable) {
+    // A command or check still running when the configuration dropped it.
+    if (ctx.stopped || !isConfigured(receiver)) {
+      return;
+    }
     const state = stateOf(receiver);
     const before = state.reachable;
     if (reachable) {
@@ -206,14 +220,33 @@ export function createApp(gladys, options = {}) {
     refreshWidget();
   }
 
+  /**
+   * Runs `task` after the previous ones of the receiver: one connection at a
+   * time (the receiver serves one client; hkavr keeps a single socket).
+   */
+  function queued(receiver, task) {
+    const state = stateOf(receiver);
+    state.pending += 1;
+    const run = state.queue.then(task).finally(() => {
+      state.pending -= 1;
+    });
+    state.queue = run.catch(() => {});
+    return run;
+  }
+
+  /** Checks one receiver, in its queue; true if it accepts a connection. */
+  async function check(receiver) {
+    const reachable = await queued(receiver, () => probe(receiver, clientOptions));
+    markReachable(receiver, reachable);
+    return reachable;
+  }
+
   async function probeAll() {
     await Promise.all(
-      ctx.config.receivers.map(async (receiver) => {
-        const reachable = await probe(receiver, clientOptions);
-        if (!ctx.stopped && ctx.config.receivers.includes(receiver)) {
-          markReachable(receiver, reachable);
-        }
-      }),
+      ctx.config.receivers.map((receiver) =>
+        // A burst under way already tells whether the receiver is there.
+        stateOf(receiver).pending > 0 ? undefined : check(receiver),
+      ),
     );
     await publishLater();
   }
@@ -243,6 +276,11 @@ export function createApp(gladys, options = {}) {
     if (ctx.config.invalidReceivers.length > 0) {
       log.warn(`Ignored entries, not an address: ${ctx.config.invalidReceivers.join(', ')}`);
     }
+    if (ctx.config.droppedReceivers.length > 0) {
+      log.warn(
+        `Only ${ctx.config.receivers.length} receivers are handled; ignored: ${ctx.config.droppedReceivers.join(', ')}`,
+      );
+    }
     if (ctx.config.receivers.length === 0) {
       log.info('No receiver configured yet');
       await gladys.setConnectionStatus(false, localized(STATUS.noReceiver));
@@ -267,8 +305,7 @@ export function createApp(gladys, options = {}) {
    * the reachability, throws an AvrError when the receiver is not reachable.
    */
   function send(receiver, commands) {
-    const state = stateOf(receiver);
-    const run = state.queue.then(async () => {
+    return queued(receiver, async () => {
       try {
         await sendCommands(receiver, commands, {
           ...clientOptions,
@@ -280,8 +317,23 @@ export function createApp(gladys, options = {}) {
       }
       markReachable(receiver, true);
     });
-    state.queue = run.catch(() => {});
-    return run;
+  }
+
+  /** Waits (shortly) for the commands before a device command, or refuses it. */
+  async function waitIdle(receiver) {
+    const state = stateOf(receiver);
+    if (state.pending === 0) {
+      return;
+    }
+    let timer;
+    const late = new Promise((resolve) => {
+      timer = timers.setTimeout(resolve, DEVICE_QUEUE_WAIT_MS);
+    });
+    await Promise.race([state.queue, late]);
+    timers.clearTimeout(timer);
+    if (state.pending > 0) {
+      throw new AvrError('busy');
+    }
   }
 
   /** Presses a remote key `times` times; follows the power for the power keys. */
@@ -316,6 +368,7 @@ export function createApp(gladys, options = {}) {
     }
     const { receiver, key } = target;
     try {
+      await waitIdle(receiver);
       switch (key) {
         case FEATURES.POWER:
           await press(receiver, Number(value) === 1 ? 'power_on' : 'power_off');
@@ -356,11 +409,7 @@ export function createApp(gladys, options = {}) {
       throw new ActionFailure(localized(ERRORS.no_receiver));
     }
     const results = await Promise.all(
-      receivers.map(async (receiver) => {
-        const reachable = await probe(receiver, clientOptions);
-        markReachable(receiver, reachable);
-        return { receiver, reachable };
-      }),
+      receivers.map(async (receiver) => ({ receiver, reachable: await check(receiver) })),
     );
     const down = results
       .filter((result) => !result.reachable)

@@ -33,8 +33,9 @@ firmwares) is shown off.
 2. **IP addresses of the receivers**: separated by commas, e.g.
    `192.168.1.50, 192.168.1.51`. Add `:port` if the port is not 10025.
 3. **Sources**: the names exactly as the receiver shows them on screen
-   (`Cable Sat`, `Disc`, `Source A`…), separated by commas. After a change,
-   open **Discovery** and click **Update** on the device.
+   (`Cable Sat`, `Disc`, `Source A`…), separated by commas. An added device
+   follows a change of the list (Gladys 5.2 or later; on 5.1, remove the
+   device and add it again).
 4. **Network check**: how often Gladys checks that each receiver accepts a
    connection (every minute by default).
 5. **Language of the feature names**: used when a device is added.

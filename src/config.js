@@ -52,6 +52,7 @@ export function parseReceiver(raw) {
 export function parseReceivers(text) {
   const valid = [];
   const invalid = [];
+  const dropped = [];
   for (const raw of String(text ?? '').split(/[\s,;]+/)) {
     if (!raw) {
       continue;
@@ -60,13 +61,12 @@ export function parseReceivers(text) {
     if (!receiver) {
       invalid.push(raw.slice(0, 60));
     } else if (
-      !valid.some((other) => other.host === receiver.host && other.port === receiver.port) &&
-      valid.length < MAX_RECEIVERS
+      !valid.some((other) => other.host === receiver.host && other.port === receiver.port)
     ) {
-      valid.push(receiver);
+      (valid.length < MAX_RECEIVERS ? valid : dropped).push(receiver);
     }
   }
-  return { valid, invalid };
+  return { valid, invalid, dropped };
 }
 
 /** The source names, as the receiver shows them: separated by commas. */
@@ -84,11 +84,12 @@ export function parseSources(text) {
 /** @param {Record<string, unknown>} raw the config returned by the SDK */
 export function normalizeConfig(raw = {}) {
   const source = raw && typeof raw === 'object' ? raw : {};
-  const { valid, invalid } = parseReceivers(source.receivers);
+  const { valid, invalid, dropped } = parseReceivers(source.receivers);
   const sources = parseSources(source.sources);
   return {
     receivers: valid,
     invalidReceivers: invalid,
+    droppedReceivers: dropped.map(({ host }) => host),
     sources: sources.length > 0 ? sources : [...DEFAULT_SOURCES],
     refreshSeconds: Number(
       REFRESH_INTERVALS.includes(String(source.refresh_interval))
