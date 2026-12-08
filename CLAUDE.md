@@ -16,7 +16,7 @@ its only runtime dependency. It started from the official JavaScript template.
 ```bash
 npm install
 npm test                                  # node --test, the built-in runner
-node --test test/devices.test.js          # one file
+node --test test/app.test.js              # one file
 node --test --test-name-pattern "plug"    # tests whose name matches
 npm run lint                              # ESLint
 npm run format:check                      # Prettier, as the CI runs it
@@ -31,18 +31,48 @@ pushing.
 ## Architecture
 
 ```
-index.js                          SDK wiring only: handlers registered before connect()
-src/devices/index.js              registry of the device blueprints + dispatch helpers
-src/devices/<type>.js             one device type per file (buildDevice, onPoll, onSetValue...)
-src/scenes.js                     scene action handlers (manifest `scene_actions`)
-src/widgets.js                    dashboard widget handlers (manifest `widgets`)
+index.js                          SDK client, createApp, shutdown
+src/app.js                        the SDK handlers around the receivers (config, checks, commands)
+src/hk/protocol.js                HK Remote requests built and parsed (pure), key names, sources
+src/hk/client.js                  TCP: one short connection per burst, reachability probe
+src/devices.js                    receivers -> Gladys devices (pure)
+src/scenes.js                     scene actions (manifest `scene_actions`), trigger keys
+src/widgets.js                    dashboard widget `receiver`
+src/i18n.js, src/errors.js        texts in en/fr/de/es, ActionFailure (red messages)
 src/config.js                     DEFAULT_CONFIG (mirrors the manifest defaults) + normalization
-src/weather.js                    example driver (Open-Meteo)
-gladys-assistant-integration.json manifest: name, config_schema, actions, image...
-docs/en.md, docs/fr.md            user documentation, re-hosted by Gladys (mandatory)
-test/                             node --test, against the SDK's fake Gladys (integration-sdk/testing)
-.github/scripts/release.mjs       release helpers (manifest bump, changelog), tested in test/
+gladys-assistant-integration.json manifest
+docs/{en,fr,de,es}.md             user documentation, re-hosted by Gladys
+test/fixtures/fakeAvr.js          fake receiver on TCP (also runnable standalone)
+test/helpers/world.js             fake receivers + SDK fake Gladys + the app, short timings
 ```
+
+## The HK Remote protocol (what the code relies on)
+
+- Sources: [hkavr](https://github.com/Devqon/hkavr) (MIT, used by Home Assistant) and
+  [HKAPI](https://github.com/KarimGeiger/HKAPI) (MIT, full key list, tested models, behaviour
+  reports in its commit comments). No official documentation exists.
+- TCP port 10025. A request is `POST AVR HTTP/1.1`, `Host: :10025`, `User-Agent: Harman Kardon
+AVR Remote Controller /2.0`, `Content-Length` (bytes), blank line, then
+  `<harman><avr><common><control><name>…</name><zone>Main Zone</zone><para>…</para>`.
+  Several requests may follow on one connection (hkavr keeps one socket).
+- **Write-only**: no command is acknowledged, nothing can be read (no power, volume, mute or
+  source). Only `heart-alive` gets an opaque answer on some models (not the AVR 170): unused,
+  logged at debug. Hence `has_feedback: false` everywhere, power and source = last command sent.
+- Volume: relative steps only (`volume-up` / `volume-down`); mute: `mute-toggle` only. Both are
+  `television/*` push buttons in the front (no state).
+- `source-selection` takes the on-screen name in `<para>` (`Cable Sat`, `Source A`…), exact.
+  Selecting `Radio` again toggles AM/FM on some models (HKAPI report).
+- Many models close the network server in standby or minutes after `power-off` (EU eco
+  firmware): the integration then cannot turn them on. "Unreachable" is therefore normal, not an
+  integration error: the connection status stays green, the device transport says
+  `unreachable`, the power is shown off (a receiver that is on is always on the network), and
+  `connection_changed` fires after two failed checks in a row.
+- `heart-alive` is never sent periodically: the reports say it keeps some receivers awake,
+  which would defeat their standby. The check is a bare TCP connect, closed at once.
+- `sleep` adds 10 minutes to the sleep timer on an AVR, but suspends a BDS (HKAPI reports).
+- The id of a device is the address (+ port when not 10025): the protocol exposes no serial or
+  MAC. A new address is a new device.
+- The core waits only 5 s for a device command: connect timeout 3 s + linger 0.4 s.
 
 ## Rules
 
@@ -58,7 +88,7 @@ test/                             node --test, against the SDK's fake Gladys (in
   one, `0`/`0` for a feature without a range (text, image...). A missing one
   can pass the publication on a core that does not check it, then fail when
   the user clicks "Add" (HTTP 422 `t_device_feature.min cannot be null`). The
-  SDK's fake Gladys refuses it on publication, and `test/devices.test.js`
+  SDK's fake Gladys refuses it on publication, and `test/gladys-rules.test.js`
   checks them.
 - **The container rootfs is read-only.** Write only under `/data`, the one
   writable volume. Never log tokens, passwords or API keys.

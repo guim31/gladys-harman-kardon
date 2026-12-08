@@ -1,177 +1,764 @@
 {
   "manifest_version": 1,
   "type": "device",
-  "name": "Demo Devices Template",
+  "name": "Harman Kardon AVR",
   "description": {
-    "en": "Starter template showing sensors, a switch, a dimmable light and a smart plug.",
-    "fr": "Template de démarrage : capteurs, interrupteur, lampe variable et prise connectée."
+    "en": "Harman Kardon network AV receivers, local: power, volume, mute, source and remote keys.",
+    "fr": "Amplis réseau Harman Kardon en local : marche, volume, sourdine, source et touches.",
+    "de": "Harman-Kardon-Netzwerk-Receiver lokal: Ein/Aus, Lautstärke, Stumm, Quelle und Tasten.",
+    "es": "Receptores de red Harman Kardon en local: encendido, volumen, silencio, fuente y teclas."
   },
   "version": "1.0.0",
-  "docker_image": "ghcr.io/gladysassistant/integration-template-js:1.0.0",
+  "docker_image": "ghcr.io/guim31/gladys-harman-kardon:1.0.0",
   "gladys_version": ">=5.1.0",
-  "cover_image": "https://raw.githubusercontent.com/GladysAssistant/integration-template-js/master/cover.png",
-  "categories": ["lighting", "security", "environment"],
-  "transports": ["local", "cloud"],
+  "cover_image": "https://raw.githubusercontent.com/guim31/gladys-harman-kardon/main/cover.png",
+  "categories": ["multimedia"],
+  "transports": ["local"],
   "config_schema": [
     {
       "key": "intro",
       "type": "section",
-      "label": { "en": "Getting started", "fr": "Pour commencer" },
-      "description": {
-        "en": "The demo weather station reads real data from the free Open-Meteo API: pick the coordinates to observe. No account, no API key.",
-        "fr": "La station météo de démonstration lit de vraies données via l'API gratuite Open-Meteo : choisissez les coordonnées à observer. Pas de compte, pas de clé d'API."
+      "label": {
+        "en": "Your receivers",
+        "fr": "Vos amplis",
+        "de": "Deine Receiver",
+        "es": "Sus receptores"
       },
-      "links": [
+      "description": {
+        "en": "Gladys sends the commands of the HK Remote app (TCP port 10025). The receiver answers nothing: Gladys shows the last command sent. Developed without the hardware: feedback welcome.",
+        "fr": "Gladys envoie les ordres de l'application HK Remote (port TCP 10025). L'ampli ne répond rien : Gladys affiche le dernier ordre envoyé. Développée sans le matériel : retours bienvenus.",
+        "de": "Gladys sendet die Befehle der App HK Remote (TCP-Port 10025). Der Receiver antwortet nicht: Gladys zeigt den letzten Befehl. Ohne die Hardware entwickelt: Rückmeldungen willkommen.",
+        "es": "Gladys envía las órdenes de la aplicación HK Remote (puerto TCP 10025). El receptor no responde: Gladys muestra la última orden. Desarrollada sin el hardware: se agradecen comentarios."
+      }
+    },
+    {
+      "key": "receivers",
+      "type": "string",
+      "required": true,
+      "label": {
+        "en": "IP addresses of the receivers",
+        "fr": "Adresses IP des amplis",
+        "de": "IP-Adressen der Receiver",
+        "es": "Direcciones IP de los receptores"
+      },
+      "description": {
+        "en": "Separated by commas; add :port if not 10025. Give each receiver a fixed address in your router.",
+        "fr": "Séparées par des virgules ; ajoutez :port si ce n'est pas 10025. Fixez l'adresse de chaque ampli dans votre box.",
+        "de": "Durch Kommas getrennt; :Port anhängen, wenn nicht 10025. Lege die Adresse jedes Receivers im Router fest.",
+        "es": "Separadas por comas; añada :puerto si no es 10025. Fije la dirección de cada receptor en su router."
+      },
+      "placeholder": {
+        "en": "e.g. 192.168.1.50, 192.168.1.51",
+        "fr": "ex. 192.168.1.50, 192.168.1.51",
+        "de": "z. B. 192.168.1.50, 192.168.1.51",
+        "es": "p. ej. 192.168.1.50, 192.168.1.51"
+      }
+    },
+    {
+      "key": "sources",
+      "type": "string",
+      "required": false,
+      "default": "Disc, STB, Cable Sat, Media Server, DVR, Radio, TV, USB, Game, Home Network, AUX",
+      "label": {
+        "en": "Sources",
+        "fr": "Sources",
+        "de": "Quellen",
+        "es": "Fuentes"
+      },
+      "description": {
+        "en": "Names exactly as the receiver shows them on screen, separated by commas. Added devices follow a change (Gladys 5.2 or later).",
+        "fr": "Noms exacts affichés à l'écran par l'ampli, séparés par des virgules. Les appareils ajoutés suivent un changement (Gladys 5.2 ou plus).",
+        "de": "Namen genau wie am Bildschirm des Receivers, durch Kommas getrennt. Hinzugefügte Geräte übernehmen Änderungen (ab Gladys 5.2).",
+        "es": "Nombres exactos que muestra el receptor en pantalla, separados por comas. Los dispositivos añadidos siguen un cambio (Gladys 5.2 o posterior)."
+      }
+    },
+    {
+      "key": "refresh_interval",
+      "type": "select",
+      "required": false,
+      "default": "60",
+      "label": {
+        "en": "Network check",
+        "fr": "Vérification réseau",
+        "de": "Netzwerkprüfung",
+        "es": "Comprobación de red"
+      },
+      "description": {
+        "en": "How often Gladys checks that each receiver is on the network.",
+        "fr": "Fréquence à laquelle Gladys vérifie que chaque ampli est sur le réseau.",
+        "de": "Wie oft Gladys prüft, ob jeder Receiver im Netzwerk ist.",
+        "es": "Frecuencia con la que Gladys comprueba que cada receptor está en la red."
+      },
+      "options": [
         {
-          "url": "https://open-meteo.com/en/docs",
-          "label": { "en": "Open-Meteo documentation", "fr": "Documentation Open-Meteo" }
+          "value": "30",
+          "label": {
+            "en": "Every 30 seconds",
+            "fr": "Toutes les 30 secondes",
+            "de": "Alle 30 Sekunden",
+            "es": "Cada 30 segundos"
+          }
+        },
+        {
+          "value": "60",
+          "label": {
+            "en": "Every minute",
+            "fr": "Toutes les minutes",
+            "de": "Jede Minute",
+            "es": "Cada minuto"
+          }
+        },
+        {
+          "value": "300",
+          "label": {
+            "en": "Every 5 minutes",
+            "fr": "Toutes les 5 minutes",
+            "de": "Alle 5 Minuten",
+            "es": "Cada 5 minutos"
+          }
         }
       ]
     },
     {
-      "key": "latitude",
-      "type": "number",
-      "label": { "en": "Latitude", "fr": "Latitude" },
-      "description": {
-        "en": "Latitude used for the demo weather sensor.",
-        "fr": "Latitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 48.8566", "fr": "ex. 48.8566" },
-      "required": true,
-      "default": 48.8566,
-      "min": -90,
-      "max": 90
-    },
-    {
-      "key": "longitude",
-      "type": "number",
-      "label": { "en": "Longitude", "fr": "Longitude" },
-      "description": {
-        "en": "Longitude used for the demo weather sensor.",
-        "fr": "Longitude utilisée par le capteur météo de démonstration."
-      },
-      "placeholder": { "en": "e.g. 2.3522", "fr": "ex. 2.3522" },
-      "required": true,
-      "default": 2.3522,
-      "min": -180,
-      "max": 180
-    },
-    {
-      "key": "unit",
+      "key": "language",
       "type": "select",
-      "label": { "en": "Temperature unit", "fr": "Unité de température" },
       "required": false,
-      "default": "celsius",
-      "options": [
-        { "value": "celsius", "label": { "en": "Celsius", "fr": "Celsius" } },
-        { "value": "fahrenheit", "label": { "en": "Fahrenheit", "fr": "Fahrenheit" } }
-      ]
-    },
-    {
-      "key": "poll_frequency",
-      "type": "number",
-      "label": { "en": "Refresh interval (s)", "fr": "Intervalle de rafraîchissement (s)" },
-      "description": {
-        "en": "How often sensors are polled, in seconds (one minute minimum).",
-        "fr": "Fréquence d'interrogation des capteurs, en secondes (une minute minimum)."
+      "default": "fr",
+      "label": {
+        "en": "Language of the feature names",
+        "fr": "Langue des noms des fonctionnalités",
+        "de": "Sprache der Funktionsnamen",
+        "es": "Idioma de los nombres de las funciones"
       },
-      "required": false,
-      "default": 300,
-      "min": 60,
-      "max": 3600
+      "description": {
+        "en": "Names given when a device is added.",
+        "fr": "Noms donnés à l'ajout d'un appareil.",
+        "de": "Namen beim Hinzufügen eines Geräts.",
+        "es": "Nombres dados al añadir un dispositivo."
+      },
+      "options": [
+        {
+          "value": "en",
+          "label": {
+            "en": "English",
+            "fr": "Anglais",
+            "de": "Englisch",
+            "es": "Inglés"
+          }
+        },
+        {
+          "value": "fr",
+          "label": {
+            "en": "French",
+            "fr": "Français",
+            "de": "Französisch",
+            "es": "Francés"
+          }
+        },
+        {
+          "value": "de",
+          "label": {
+            "en": "German",
+            "fr": "Allemand",
+            "de": "Deutsch",
+            "es": "Alemán"
+          }
+        },
+        {
+          "value": "es",
+          "label": {
+            "en": "Spanish",
+            "fr": "Espagnol",
+            "de": "Spanisch",
+            "es": "Español"
+          }
+        }
+      ]
     }
   ],
   "actions": [
     {
-      "key": "test_weather",
-      "label": { "en": "Test the weather provider", "fr": "Tester le fournisseur météo" },
-      "timeout_seconds": 30
-    },
-    {
-      "key": "identify",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "fields": [
-        {
-          "key": "device",
-          "type": "select",
-          "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
-        }
-      ]
+      "key": "check_connection",
+      "label": {
+        "en": "Test the connection",
+        "fr": "Tester la connexion",
+        "de": "Verbindung testen",
+        "es": "Probar la conexión"
+      },
+      "timeout_seconds": 15
     }
   ],
   "scene_triggers": [
     {
-      "key": "motion_detected",
-      "label": { "en": "Motion detected", "fr": "Mouvement détecté" },
+      "key": "connection_changed",
+      "label": {
+        "en": "Harman Kardon: left or back on the network",
+        "fr": "Harman Kardon : quitte ou rejoint le réseau",
+        "de": "Harman Kardon: Netzwerk verlassen oder zurück",
+        "es": "Harman Kardon: sale o vuelve a la red"
+      },
       "description": {
-        "en": "A demo motion sensor saw a person or an animal move.",
-        "fr": "Un détecteur de démonstration a vu bouger une personne ou un animal."
+        "en": "The receiver stopped accepting connections (most models in standby), or accepts them again.",
+        "fr": "L'ampli n'accepte plus les connexions (veille sur la plupart des modèles), ou les accepte de nouveau.",
+        "de": "Der Receiver nimmt keine Verbindungen mehr an (meist im Standby) oder wieder.",
+        "es": "El receptor dejó de aceptar conexiones (en reposo en la mayoría de modelos) o vuelve a aceptarlas."
       },
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Sensor", "fr": "Détecteur" }
+          "required": false,
+          "label": {
+            "en": "Receiver",
+            "fr": "Ampli",
+            "de": "Receiver",
+            "es": "Receptor"
+          }
         },
         {
-          "key": "target",
-          "type": "multi_select",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" },
+          "key": "status",
+          "type": "select",
+          "required": false,
+          "label": {
+            "en": "Event",
+            "fr": "Événement",
+            "de": "Ereignis",
+            "es": "Evento"
+          },
           "options": [
-            { "value": "person", "label": { "en": "Person", "fr": "Personne" } },
-            { "value": "animal", "label": { "en": "Animal", "fr": "Animal" } }
+            {
+              "value": "lost",
+              "label": {
+                "en": "Left the network",
+                "fr": "A quitté le réseau",
+                "de": "Netzwerk verlassen",
+                "es": "Salió de la red"
+              }
+            },
+            {
+              "value": "restored",
+              "label": {
+                "en": "Back on the network",
+                "fr": "De retour sur le réseau",
+                "de": "Wieder im Netzwerk",
+                "es": "De vuelta en la red"
+              }
+            }
           ]
         }
       ],
       "variables": [
         {
-          "key": "target",
+          "key": "status",
           "type": "string",
-          "label": { "en": "What moved", "fr": "Ce qui a bougé" }
+          "label": {
+            "en": "Event (lost or restored)",
+            "fr": "Événement (lost ou restored)",
+            "de": "Ereignis (lost oder restored)",
+            "es": "Evento (lost o restored)"
+          }
+        },
+        {
+          "key": "name",
+          "type": "string",
+          "label": {
+            "en": "Receiver name",
+            "fr": "Nom de l'ampli",
+            "de": "Name des Receivers",
+            "es": "Nombre del receptor"
+          }
         }
       ]
     }
   ],
   "scene_actions": [
     {
-      "key": "identify_device",
-      "label": { "en": "Identify a device", "fr": "Identifier un appareil" },
-      "description": {
-        "en": "Make a device signal itself (the demo light blinks).",
-        "fr": "Fait se signaler un appareil (la lampe de démonstration clignote)."
+      "key": "press_key",
+      "label": {
+        "en": "Harman Kardon: press a remote key",
+        "fr": "Harman Kardon : appuyer sur une touche",
+        "de": "Harman Kardon: Fernbedienungstaste drücken",
+        "es": "Harman Kardon: pulsar una tecla del mando"
       },
-      "timeout_seconds": 15,
+      "description": {
+        "en": "Any key of the HK Remote app, pressed up to 20 times (e.g. volume + five times).",
+        "fr": "Une touche de l'application HK Remote, jusqu'à 20 appuis (ex. volume + cinq fois).",
+        "de": "Eine Taste der App HK Remote, bis zu 20-mal (z. B. fünfmal lauter).",
+        "es": "Una tecla de la aplicación HK Remote, hasta 20 pulsaciones (p. ej. volumen + cinco veces)."
+      },
+      "timeout_seconds": 20,
       "fields": [
         {
           "key": "device",
           "type": "select",
           "source": "devices",
-          "label": { "en": "Device", "fr": "Appareil" },
-          "required": true
+          "required": true,
+          "label": {
+            "en": "Receiver",
+            "fr": "Ampli",
+            "de": "Receiver",
+            "es": "Receptor"
+          }
+        },
+        {
+          "key": "key",
+          "type": "select",
+          "required": true,
+          "label": {
+            "en": "Key",
+            "fr": "Touche",
+            "de": "Taste",
+            "es": "Tecla"
+          },
+          "options": [
+            {
+              "value": "power_on",
+              "label": {
+                "en": "Power on",
+                "fr": "Allumer",
+                "de": "Einschalten",
+                "es": "Encender"
+              }
+            },
+            {
+              "value": "power_off",
+              "label": {
+                "en": "Power off",
+                "fr": "Éteindre",
+                "de": "Ausschalten",
+                "es": "Apagar"
+              }
+            },
+            {
+              "value": "volume_up",
+              "label": {
+                "en": "Volume +",
+                "fr": "Volume +",
+                "de": "Lauter",
+                "es": "Volumen +"
+              }
+            },
+            {
+              "value": "volume_down",
+              "label": {
+                "en": "Volume −",
+                "fr": "Volume −",
+                "de": "Leiser",
+                "es": "Volumen −"
+              }
+            },
+            {
+              "value": "mute_toggle",
+              "label": {
+                "en": "Mute (toggle)",
+                "fr": "Sourdine (bascule)",
+                "de": "Stumm (umschalten)",
+                "es": "Silencio (alternar)"
+              }
+            },
+            {
+              "value": "sleep",
+              "label": {
+                "en": "Sleep timer",
+                "fr": "Minuterie de sommeil",
+                "de": "Sleep-Timer",
+                "es": "Temporizador de apagado"
+              }
+            },
+            {
+              "value": "play",
+              "label": {
+                "en": "Play",
+                "fr": "Lecture",
+                "de": "Wiedergabe",
+                "es": "Reproducir"
+              }
+            },
+            {
+              "value": "pause",
+              "label": {
+                "en": "Pause",
+                "fr": "Pause",
+                "de": "Pause",
+                "es": "Pausa"
+              }
+            },
+            {
+              "value": "previous",
+              "label": {
+                "en": "Previous",
+                "fr": "Précédent",
+                "de": "Zurück",
+                "es": "Anterior"
+              }
+            },
+            {
+              "value": "next",
+              "label": {
+                "en": "Next",
+                "fr": "Suivant",
+                "de": "Weiter",
+                "es": "Siguiente"
+              }
+            },
+            {
+              "value": "reverse",
+              "label": {
+                "en": "Rewind",
+                "fr": "Retour rapide",
+                "de": "Rücklauf",
+                "es": "Retroceso"
+              }
+            },
+            {
+              "value": "forward",
+              "label": {
+                "en": "Fast forward",
+                "fr": "Avance rapide",
+                "de": "Vorlauf",
+                "es": "Avance rápido"
+              }
+            },
+            {
+              "value": "up",
+              "label": {
+                "en": "Menu: up",
+                "fr": "Menu : haut",
+                "de": "Menü: hoch",
+                "es": "Menú: arriba"
+              }
+            },
+            {
+              "value": "down",
+              "label": {
+                "en": "Menu: down",
+                "fr": "Menu : bas",
+                "de": "Menü: runter",
+                "es": "Menú: abajo"
+              }
+            },
+            {
+              "value": "left",
+              "label": {
+                "en": "Menu: left",
+                "fr": "Menu : gauche",
+                "de": "Menü: links",
+                "es": "Menú: izquierda"
+              }
+            },
+            {
+              "value": "right",
+              "label": {
+                "en": "Menu: right",
+                "fr": "Menu : droite",
+                "de": "Menü: rechts",
+                "es": "Menú: derecha"
+              }
+            },
+            {
+              "value": "ok",
+              "label": {
+                "en": "Menu: OK",
+                "fr": "Menu : OK",
+                "de": "Menü: OK",
+                "es": "Menú: OK"
+              }
+            },
+            {
+              "value": "back",
+              "label": {
+                "en": "Menu: back",
+                "fr": "Menu : retour",
+                "de": "Menü: zurück",
+                "es": "Menú: volver"
+              }
+            },
+            {
+              "value": "home",
+              "label": {
+                "en": "Home",
+                "fr": "Accueil",
+                "de": "Home",
+                "es": "Inicio"
+              }
+            },
+            {
+              "value": "info",
+              "label": {
+                "en": "Info",
+                "fr": "Info",
+                "de": "Info",
+                "es": "Info"
+              }
+            },
+            {
+              "value": "options",
+              "label": {
+                "en": "Options",
+                "fr": "Options",
+                "de": "Optionen",
+                "es": "Opciones"
+              }
+            }
+          ]
+        },
+        {
+          "key": "times",
+          "type": "number",
+          "required": false,
+          "min": 1,
+          "max": 20,
+          "label": {
+            "en": "Presses (1 if empty)",
+            "fr": "Appuis (1 si vide)",
+            "de": "Anzahl (1, wenn leer)",
+            "es": "Pulsaciones (1 si vacío)"
+          },
+          "description": {
+            "en": "One volume press is one step on the receiver display.",
+            "fr": "Un appui de volume vaut un cran sur l'afficheur de l'ampli.",
+            "de": "Ein Lautstärke-Druck ist ein Schritt auf der Anzeige des Receivers.",
+            "es": "Una pulsación de volumen es un paso en la pantalla del receptor."
+          }
         }
       ],
       "outputs": [
         {
-          "key": "signalled",
+          "key": "key",
+          "type": "string",
+          "label": {
+            "en": "Key",
+            "fr": "Touche",
+            "de": "Taste",
+            "es": "Tecla"
+          }
+        },
+        {
+          "key": "times",
+          "type": "number",
+          "label": {
+            "en": "Presses",
+            "fr": "Appuis",
+            "de": "Anzahl",
+            "es": "Pulsaciones"
+          }
+        }
+      ]
+    },
+    {
+      "key": "select_source",
+      "label": {
+        "en": "Harman Kardon: select a source",
+        "fr": "Harman Kardon : choisir une source",
+        "de": "Harman Kardon: Quelle wählen",
+        "es": "Harman Kardon: elegir una fuente"
+      },
+      "description": {
+        "en": "Selects a source by its name, optionally after turning the receiver on.",
+        "fr": "Choisit une source par son nom, après avoir allumé l'ampli si demandé.",
+        "de": "Wählt eine Quelle nach Namen, auf Wunsch nach dem Einschalten des Receivers.",
+        "es": "Elige una fuente por su nombre, tras encender el receptor si se pide."
+      },
+      "timeout_seconds": 20,
+      "fields": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "required": true,
+          "label": {
+            "en": "Receiver",
+            "fr": "Ampli",
+            "de": "Receiver",
+            "es": "Receptor"
+          }
+        },
+        {
+          "key": "source",
+          "type": "string",
+          "required": true,
+          "label": {
+            "en": "Source name",
+            "fr": "Nom de la source",
+            "de": "Name der Quelle",
+            "es": "Nombre de la fuente"
+          },
+          "description": {
+            "en": "As shown on the receiver's screen (case does not matter).",
+            "fr": "Tel qu'affiché à l'écran de l'ampli (sans tenir compte des majuscules).",
+            "de": "Wie auf dem Bildschirm des Receivers (Groß-/Kleinschreibung egal).",
+            "es": "Tal como aparece en la pantalla del receptor (sin importar mayúsculas)."
+          },
+          "placeholder": {
+            "en": "e.g. Cable Sat",
+            "fr": "ex. Cable Sat",
+            "de": "z. B. Cable Sat",
+            "es": "p. ej. Cable Sat"
+          }
+        },
+        {
+          "key": "power_on",
           "type": "boolean",
-          "label": { "en": "Device signalled", "fr": "Appareil signalé" }
+          "required": false,
+          "label": {
+            "en": "Turn on first",
+            "fr": "Allumer d'abord",
+            "de": "Zuerst einschalten",
+            "es": "Encender primero"
+          },
+          "description": {
+            "en": "Sends power on, then waits 5 seconds before the source.",
+            "fr": "Envoie l'allumage, puis attend 5 secondes avant la source.",
+            "de": "Sendet Einschalten und wartet 5 Sekunden vor der Quelle.",
+            "es": "Envía el encendido y espera 5 segundos antes de la fuente."
+          }
+        }
+      ],
+      "outputs": [
+        {
+          "key": "source",
+          "type": "string",
+          "label": {
+            "en": "Source",
+            "fr": "Source",
+            "de": "Quelle",
+            "es": "Fuente"
+          }
         }
       ]
     }
   ],
   "widgets": [
     {
-      "key": "demo_status",
-      "label": { "en": "Demo status", "fr": "État de la démo" },
-      "description": {
-        "en": "Live temperature and plug power, plug connection and observed location.",
-        "fr": "Température et puissance en direct, connexion de la prise, position observée."
+      "key": "receiver",
+      "label": {
+        "en": "Harman Kardon remote",
+        "fr": "Télécommande Harman Kardon",
+        "de": "Harman-Kardon-Fernbedienung",
+        "es": "Mando Harman Kardon"
       },
-      "icon": "activity",
-      "action_timeout_seconds": 15
+      "description": {
+        "en": "Power, volume and mute buttons for a receiver, with its network status and last commands.",
+        "fr": "Boutons marche, volume et sourdine d'un ampli, avec son état réseau et ses derniers ordres.",
+        "de": "Tasten für Ein/Aus, Lautstärke und Stumm eines Receivers, mit Netzwerkstatus und Befehlen.",
+        "es": "Botones de encendido, volumen y silencio de un receptor, con su estado de red y órdenes."
+      },
+      "icon": "speaker",
+      "action_timeout_seconds": 15,
+      "settings": [
+        {
+          "key": "device",
+          "type": "select",
+          "source": "devices",
+          "required": true,
+          "label": {
+            "en": "Receiver",
+            "fr": "Ampli",
+            "de": "Receiver",
+            "es": "Receptor"
+          }
+        },
+        {
+          "key": "presses",
+          "type": "select",
+          "required": false,
+          "default": "1",
+          "label": {
+            "en": "Presses per volume button",
+            "fr": "Appuis par bouton de volume",
+            "de": "Schritte pro Lautstärke-Taste",
+            "es": "Pulsaciones por botón de volumen"
+          },
+          "options": [
+            {
+              "value": "1",
+              "label": {
+                "en": "1",
+                "fr": "1",
+                "de": "1",
+                "es": "1"
+              }
+            },
+            {
+              "value": "2",
+              "label": {
+                "en": "2",
+                "fr": "2",
+                "de": "2",
+                "es": "2"
+              }
+            },
+            {
+              "value": "3",
+              "label": {
+                "en": "3",
+                "fr": "3",
+                "de": "3",
+                "es": "3"
+              }
+            },
+            {
+              "value": "5",
+              "label": {
+                "en": "5",
+                "fr": "5",
+                "de": "5",
+                "es": "5"
+              }
+            }
+          ]
+        },
+        {
+          "key": "hidden",
+          "type": "multi_select",
+          "required": false,
+          "label": {
+            "en": "Hide",
+            "fr": "Masquer",
+            "de": "Ausblenden",
+            "es": "Ocultar"
+          },
+          "options": [
+            {
+              "value": "details",
+              "label": {
+                "en": "Network, power and source",
+                "fr": "Réseau, marche et source",
+                "de": "Netzwerk, Ein/Aus und Quelle",
+                "es": "Red, encendido y fuente"
+              }
+            },
+            {
+              "value": "power_button",
+              "label": {
+                "en": "Power button",
+                "fr": "Bouton marche",
+                "de": "Ein/Aus-Taste",
+                "es": "Botón de encendido"
+              }
+            },
+            {
+              "value": "volume_buttons",
+              "label": {
+                "en": "Volume buttons",
+                "fr": "Boutons du volume",
+                "de": "Lautstärke-Tasten",
+                "es": "Botones de volumen"
+              }
+            },
+            {
+              "value": "mute_button",
+              "label": {
+                "en": "Mute button",
+                "fr": "Bouton sourdine",
+                "de": "Stumm-Taste",
+                "es": "Botón de silencio"
+              }
+            }
+          ]
+        }
+      ]
     }
   ]
 }

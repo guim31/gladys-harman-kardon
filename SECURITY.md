@@ -30,6 +30,12 @@ Gladys before reporting a problem.
 
 In scope: the code of this repository and the Docker image it publishes.
 
+The integration stores nothing in `/data`: its configuration (receiver
+addresses, source names) is kept by Gladys. It holds no secret: the HK Remote
+protocol has no authentication, so anyone on the local network can drive the
+receiver the same way. It only opens TCP connections to the addresses of the
+configuration (port 10025 by default), and listens on no port.
+
 Out of scope: Gladys Assistant itself (see its
 [security policy](https://github.com/GladysAssistant/Gladys/security/policy)),
-and the third-party services and devices the integration talks to.
+and the receivers and their firmware.

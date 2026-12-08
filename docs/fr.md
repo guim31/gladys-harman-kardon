@@ -1,67 +1,98 @@
-# Template de démonstration
+# Harman Kardon AVR
 
-Ceci est la documentation utilisateur de l'intégration. Gladys ré-héberge ce
-fichier et affiche un lien **Documentation** permanent vers lui dans l'écran
-de configuration (dans la langue de l'utilisateur, avec l'anglais en repli) —
-c'est au moment de configurer que l'utilisateur en a le plus besoin. Gardez
-les courtes indications d'accueil dans les blocs `section` du `config_schema`
-du manifest ; mettez ici le pas-à-pas détaillé (captures d'écran, dépannage…).
+Pilote les amplis réseau Harman Kardon (AVR 151S, 161S, 171S, 370, 1510, 1610,
+3700… et certains systèmes BDS) sur votre réseau local, avec les ordres de
+l'application **HK Remote** : marche, volume, sourdine, source et toutes les
+touches de la télécommande. Sans compte ni cloud.
+
+**Développée sans le matériel : retours bienvenus.** Le protocole vient de la
+communauté (l'intégration Home Assistant et les bibliothèques sur lesquelles
+elle repose) ; il a été testé contre un simulateur fidèle, pas contre un vrai
+ampli.
 
 ## Ce que vous obtenez
 
-Six appareils de démonstration apparaissent après l'installation : une
-station météo (vraies données Open-Meteo), un interrupteur, une lampe
-variable, une prise connectée avec mesure de puissance, un détecteur de
-mouvement et une caméra.
+Un appareil par ampli, dans l'onglet **Découverte** :
+
+- **Marche** : allume ou éteint l'ampli ;
+- **Baisser le volume** et **Monter le volume** : un cran sur l'afficheur de
+  l'ampli par appui ;
+- **Sourdine (bascule)** : coupe ou rétablit le son ;
+- **Source** : la liste de la configuration.
+
+L'ampli **ne répond à aucun de ces ordres** : Gladys ne peut lire ni sa marche,
+ni son volume, ni sa sourdine, ni sa source. Marche et source affichent **le
+dernier ordre envoyé depuis Gladys**, pas ce que fait l'ampli (un changement
+fait à la télécommande n'est pas vu). Le volume n'a pas de valeur, seulement
+des boutons plus et moins. Un ampli qui quitte le réseau (la plupart le font en
+veille, après quelques minutes sur certains firmwares) est affiché éteint.
 
 ## Configuration
 
-1. Ouvrez l'onglet **Configuration** de l'intégration.
-2. Renseignez la **latitude** et la **longitude** que la station météo de
-   démonstration doit observer (Paris par défaut), et choisissez votre unité
-   de température. L'**intervalle de rafraîchissement** règle la fréquence
-   de lecture de la station météo et de la puissance de la prise : toutes
-   les 5 minutes par défaut, toutes les minutes au plus.
-3. Enregistrez : les appareils apparaissent dans l'onglet **Découverte**,
-   prêts à être ajoutés.
-
-Le réglage **Préférer la connexion locale** pilote la prise de
-démonstration : elle affiche en badge le canal réellement utilisé (local ou
-cloud), avec un point orange quand elle fonctionne en mode dégradé (local
-refusé, bascule cloud).
+1. Fixez l'adresse IP de chaque ampli dans votre box. L'adresse est l'identité
+   de l'appareil dans Gladys : une nouvelle adresse crée un nouvel appareil.
+2. **Adresses IP des amplis** : séparées par des virgules, ex.
+   `192.168.1.50, 192.168.1.51`. Ajoutez `:port` si le port n'est pas 10025.
+3. **Sources** : les noms exacts affichés à l'écran par l'ampli (`Cable Sat`,
+   `Disc`, `Source A`…), séparés par des virgules. Un appareil déjà ajouté
+   suit un changement de la liste (Gladys 5.2 ou plus ; en 5.1, supprimez
+   l'appareil et ajoutez-le de nouveau).
+4. **Vérification réseau** : fréquence à laquelle Gladys vérifie que chaque
+   ampli accepte une connexion (toutes les minutes par défaut).
+5. **Langue des noms des fonctionnalités** : utilisée à l'ajout d'un appareil.
 
 ## Actions
 
-- **Tester le fournisseur météo** — effectue une requête en direct vers
-  Open-Meteo et affiche la température et l'humidité actuelles sous le
-  bouton.
-- **Identifier un appareil** — choisissez un de vos appareils dans la liste
-  et il se signale (la lampe de démonstration « clignote » dans les logs).
+**Tester la connexion** essaie chaque ampli et indique combien acceptent la
+connexion. En rouge quand aucun ne l'accepte.
 
 ## Scènes
 
-L'intégration ajoute ses propres cartes à l'éditeur de scènes (Gladys 5.1
-ou plus récent), dans la catégorie **Intégrations** :
+- Déclencheur **Harman Kardon : quitte ou rejoint le réseau** : l'ampli
+  n'accepte plus les connexions (deux vérifications ratées de suite) ou les
+  accepte de nouveau. Filtres facultatifs : l'ampli et l'événement. Variables :
+  l'événement (`lost` ou `restored`) et le nom de l'ampli.
+- Action **Harman Kardon : appuyer sur une touche** : une touche de
+  l'application HK Remote (marche, volume, sourdine, minuterie de sommeil,
+  lecture/pause, précédent/suivant, navigation dans les menus, accueil, info,
+  options), de 1 à 20 appuis. Pour baisser le volume de cinq crans :
+  **Volume −**, cinq appuis.
+- Action **Harman Kardon : choisir une source** : une source par son nom,
+  celui de la liste (sans tenir compte des majuscules) ou tout autre nom
+  affiché par l'ampli. **Allumer d'abord** envoie l'allumage, attend 5 secondes,
+  puis la source.
 
-- **Mouvement détecté** (déclencheur) — lance la scène quand un détecteur
-  de démonstration voit bouger quelque chose. Choisissez éventuellement le
-  détecteur et ce qui a bougé (personne, animal) ; laissés vides, toute
-  détection correspond. Les actions suivantes peuvent lire ce qui a bougé
-  avec `{{triggerEvent.data.target}}`.
-- **Identifier un appareil** (action) — fait se signaler l'appareil choisi.
-  Elle indique si l'appareil a pu se signaler, pour que les actions
-  suivantes puissent en dépendre.
+Une action ratée (ampli hors du réseau, touche inconnue) s'affiche en rouge et
+est journalisée ; la scène continue.
 
 ## Tableau de bord
 
-Ajoutez le widget **État de la démo** à un tableau de bord : il affiche en
-direct la température de la station météo et la puissance de la prise du
-bureau, la connexion utilisée par la prise (en orange si dégradée) et la
-position observée. Son bouton **Identifier la lampe** fait se signaler la
-lampe de démonstration.
+Le widget **Télécommande Harman Kardon** indique si l'ampli est sur le réseau,
+les derniers ordres de marche et de source, et quatre boutons : marche, volume
+moins, volume plus, sourdine. Réglages : le nombre d'appuis par bouton de
+volume (1, 2, 3 ou 5), et les blocs à masquer.
+
+## Limites
+
+- Rien n'est relu : ni vraie marche, ni valeur du volume, ni état de la
+  sourdine, ni source en cours.
+- Zone principale seulement (la zone 2 n'est pas proposée).
+- Certains amplis ferment leur serveur réseau en veille, ou quelques minutes
+  après l'extinction : on ne peut alors plus les allumer depuis Gladys (un pont
+  HDMI-CEC ou infrarouge le peut). Les firmwares avec une veille réseau la
+  gardent.
+- La touche de sommeil lance ou prolonge la minuterie de l'ampli ; son
+  comportement dépend du modèle.
+- Les noms des sources doivent correspondre exactement à l'ampli ; la liste
+  par défaut est celle des bibliothèques de la communauté.
 
 ## Dépannage
 
-L'intégration journalise tout ce qu'elle fait : consultez les logs de
-l'intégration depuis l'interface Gladys (ou `docker logs` sur l'hôte) avec
-`LOG_LEVEL=debug` pour le détail complet.
+- **L'ampli refuse la connexion** : vérifiez son adresse, qu'il est allumé, et
+  que l'application HK Remote le pilote. Certains modèles doivent avoir été
+  allumés une fois à la télécommande ou au bouton depuis la dernière coupure
+  de courant.
+- **Une source ne fait rien** : le nom diffère de celui affiché par l'ampli ;
+  corrigez-le dans **Sources**.
+- **Journaux** : réglez `LOG_LEVEL=debug` pour voir chaque ordre et les rares
+  réponses de l'ampli.
